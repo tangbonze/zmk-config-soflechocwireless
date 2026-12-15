@@ -2,10 +2,15 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
+    - name: zmk-vial
+      url-base: https://github.com/tangbonze
   projects:
     - name: zmk
       remote: zmkfirmware
-      revision: v0.2
+      revision: main
       import: app/west.yml
+    - name: zmk-vial
+      remote: zmk-vial
+      revision: main
   self:
     path: config
