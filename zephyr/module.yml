@@ -1,0 +1,3 @@
+name: zmk-config-soflechocwireless
+build:
+  cmake: .
