@@ -33,8 +33,7 @@ struct sofle_status_state {
 
 struct sofle_status_widget {
     sys_snode_t node;
-    lv_obj_t *active_obj;
-    lv_obj_t *target_obj;
+    lv_obj_t *obj;
 };
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
@@ -77,36 +76,51 @@ static void format_endpoint(char *text, size_t len, enum zmk_transport transport
     }
 }
 
-static void set_status_labels(struct sofle_status_widget *widget,
-                              const struct sofle_status_state *state) {
-    char active_text[28] = {};
-    char target_text[32] = {};
+static void format_transport_symbol(char *text, size_t len, enum zmk_transport transport) {
+    switch (transport) {
+    case ZMK_TRANSPORT_NONE:
+        snprintf(text, len, "%s", LV_SYMBOL_CLOSE);
+        break;
+
+    case ZMK_TRANSPORT_USB:
+        snprintf(text, len, "%s", LV_SYMBOL_USB);
+        break;
+
+    case ZMK_TRANSPORT_BLE:
+        snprintf(text, len, "%s", LV_SYMBOL_WIFI);
+        break;
+    }
+}
+
+static void build_status_text(char *text, size_t len, const struct sofle_status_state *state) {
+    char current_text[24] = {};
+    char target_text[24] = {};
 
     if (state->selected_transport == ZMK_TRANSPORT_NONE) {
-        format_endpoint(active_text, sizeof(active_text), state->preferred_transport, false, state);
+        format_endpoint(text, len, state->preferred_transport, false, state);
     } else if (state->selected_transport == state->preferred_transport) {
-        format_endpoint(active_text, sizeof(active_text), state->selected_transport, true, state);
+        format_endpoint(text, len, state->selected_transport, true, state);
     } else {
-        char preferred_text[24] = {};
-
-        format_endpoint(active_text, sizeof(active_text), state->selected_transport, true, state);
-        format_endpoint(preferred_text, sizeof(preferred_text), state->preferred_transport, false,
-                        state);
-        snprintf(target_text, sizeof(target_text), "> %s", preferred_text);
+        format_transport_symbol(current_text, sizeof(current_text), state->selected_transport);
+        format_endpoint(target_text, sizeof(target_text), state->preferred_transport, false, state);
+        snprintf(text, len, "%s > %s", current_text, target_text);
     }
+}
 
-    if (strcmp(lv_label_get_text(widget->active_obj), active_text) != 0) {
-        lv_label_set_text(widget->active_obj, active_text);
-    }
-    if (strcmp(lv_label_get_text(widget->target_obj), target_text) != 0) {
-        lv_label_set_text(widget->target_obj, target_text);
+static void set_status_label(struct sofle_status_widget *widget,
+                             const struct sofle_status_state *state) {
+    char text[32] = {};
+
+    build_status_text(text, sizeof(text), state);
+    if (strcmp(lv_label_get_text(widget->obj), text) != 0) {
+        lv_label_set_text(widget->obj, text);
     }
 }
 
 static void update_cb(struct sofle_status_state state) {
     struct sofle_status_widget *widget;
 
-    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) { set_status_labels(widget, &state); }
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) { set_status_label(widget, &state); }
 }
 
 ZMK_DISPLAY_WIDGET_LISTENER(widget_sofle_status, struct sofle_status_state, update_cb, get_state)
@@ -122,9 +136,7 @@ static void refresh_timer_cb(lv_timer_t *timer) {
 }
 
 static int widget_init(struct sofle_status_widget *widget, lv_obj_t *parent) {
-    widget->active_obj = lv_label_create(parent);
-    widget->target_obj = lv_label_create(parent);
-    lv_obj_set_style_text_font(widget->target_obj, lv_theme_get_font_small(parent), LV_PART_MAIN);
+    widget->obj = lv_label_create(parent);
 
     sys_slist_append(&widgets, &widget->node);
     widget_sofle_status_init();
@@ -154,8 +166,7 @@ lv_obj_t *zmk_display_status_screen(void) {
 #endif
 
     widget_init(&sofle_status_widget, screen);
-    lv_obj_align(sofle_status_widget.active_obj, LV_ALIGN_TOP_LEFT, 0, 0);
-    lv_obj_align(sofle_status_widget.target_obj, LV_ALIGN_TOP_LEFT, 0, 18);
+    lv_obj_align(sofle_status_widget.obj, LV_ALIGN_TOP_LEFT, 0, 0);
 
 #if IS_ENABLED(CONFIG_ZMK_WIDGET_PERIPHERAL_STATUS)
     zmk_widget_peripheral_status_init(&peripheral_status_widget, screen);
